@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Conformidade por Associado - QA Externo</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{--blue:#0f5fab;--blue2:#083d72;--bg:#f4f7fb;--card:#fff;--line:#dce4ee;--text:#172033;--muted:#667085;--red:#e11919;--yellow:#ffd21c;--green:#92d050;--shadow:0 10px 24px rgba(15,49,85,.08)}
+*{box-sizing:border-box} body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:linear-gradient(120deg,var(--blue2),var(--blue));color:#fff;padding:22px 5vw;box-shadow:var(--shadow)}
+header h1{margin:0 0 5px;font-size:25px} header p{margin:0;opacity:.85;font-size:14px}
+main{max-width:1280px;margin:24px auto;padding:0 20px 40px}.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow);margin-bottom:18px}
+.upload{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.upload-label{background:var(--blue);color:#fff;padding:11px 18px;border-radius:8px;font-weight:600;cursor:pointer}.upload-label:hover{filter:brightness(.94)}input[type=file]{display:none}.file-name{color:var(--muted)}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:14px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:#344054}.field select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px}
+.notice{margin-top:12px;padding:10px 12px;border-radius:8px;background:#fff8db;color:#765d00;font-size:13px;display:none}.notice.error{background:#feecec;color:#9b1c1c}
+.metrics{display:grid;grid-template-columns:repeat(9,minmax(105px,1fr));gap:1px;background:#cfd8e3;border:1px solid #cfd8e3;overflow:auto}.metric{background:#fff;text-align:center;min-height:84px;min-width:105px}.metric .label{min-height:39px;padding:10px 7px 7px;font-size:12px;font-weight:700;color:#fff;background:#2374ba;display:flex;align-items:center;justify-content:center}.metric .value{padding:10px 4px;font-size:20px;font-weight:700}.metric.alta .label{background:var(--red)}.metric.media .label{background:var(--yellow);color:#111}.metric.baixa .label{background:var(--green);color:#111}.metric.novo .label{background:#70ad47}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}.section-title h2{font-size:18px;margin:0}.badge{background:#e8f1fb;color:var(--blue);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}.title-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.export-btn{border:0;background:#198754;color:#fff;padding:9px 14px;border-radius:8px;font-weight:700;cursor:pointer}.export-btn:hover{filter:brightness(.94)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;min-width:680px}th{background:#edf4fb;color:#23415d;text-align:left;padding:11px 12px;font-size:13px;position:sticky;top:0}td{padding:10px 12px;border-top:1px solid var(--line);font-size:13px}tbody tr:hover{background:#f8fbff}.status,.crit{display:inline-block;border-radius:999px;padding:4px 9px;font-weight:700;font-size:12px}.ok{background:#e7f6ec;color:#24703c}.nok{background:#fde8e8;color:#ad2424}.c-alta{background:#fde4e4;color:#a50e0e}.c-media{background:#fff4c2;color:#765d00}.c-baixa{background:#e6f4d8;color:#3e681e}.empty{text-align:center;color:var(--muted);padding:28px}.hidden{display:none!important}.productivity{display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:12px;margin-top:16px}.prod-card{background:#f1f7fd;border:1px solid #d5e4f2;border-radius:10px;padding:14px}.prod-card .prod-label{font-size:12px;color:#52677b;font-weight:700}.prod-card .prod-value{font-size:24px;color:#083d72;font-weight:800;margin-top:4px}.foot{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.55}
+@media(max-width:850px){.filters{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}header{padding-left:20px}}
+</style>
+</head>
+<body>
+<header><h1>Painel de Conformidade por Associado - Analises Externa</h1><p>Importe o Excel, selecione o mês e consulte indicadores e propostas.</p></header>
+<main>
+<section class="panel">
+  <div class="upload"><label class="upload-label" for="fileInput">Selecionar arquivo Excel</label><input id="fileInput" type="file" accept=".xlsx,.xls,.xlsm"><span id="fileName" class="file-name">Nenhum arquivo selecionado</span></div>
+  <div id="notice" class="notice"></div>
+</section>
+<section id="filtersPanel" class="panel hidden"><div class="filters">
+ <div class="field"><label for="sheetSelect">Aba de dados</label><select id="sheetSelect"></select></div>
+ <div class="field"><label for="monthSelect">Mês</label><select id="monthSelect"></select></div>
+ <div class="field"><label for="associateSelect">Associado</label><select id="associateSelect"></select></div>
+</div></section>
+<section id="resultPanel" class="hidden">
+ <section class="panel"><div class="section-title"><h2>Resultado individual</h2><div class="title-actions"><span id="selectedInfo" class="badge"></span><button id="exportBtn" class="export-btn" type="button">Exportar PDF</button></div></div>
+ <div class="metrics">
+  <div class="metric alta"><div class="label">Alta</div><div class="value" id="mAlta">0</div></div>
+  <div class="metric media"><div class="label">Média</div><div class="value" id="mMedia">0</div></div>
+  <div class="metric baixa"><div class="label">Baixa</div><div class="value" id="mBaixa">0</div></div>
+  <div class="metric"><div class="label">Qtd. NC</div><div class="value" id="mNC">0</div></div>
+  <div class="metric"><div class="label">Total Conforme</div><div class="value" id="mConforme">0</div></div>
+  <div class="metric"><div class="label">Total Amostra</div><div class="value" id="mTotal">0</div></div>
+  <div class="metric"><div class="label">NC Não Ponderada</div><div class="value" id="mNCNormal">0,00%</div></div>
+  <div class="metric"><div class="label">Qtd. NC Ponderada</div><div class="value" id="mPeso">0</div></div>
+  <div class="metric novo"><div class="label">NC - Novo Modelo</div><div class="value" id="mNovo">0,00%</div></div>
+ </div>
+ <div class="productivity"><div class="prod-card"><div class="prod-label">Produtividade no mês</div><div class="prod-value" id="pTotal">0</div></div><div class="prod-card"><div class="prod-label">Amostra sobre a produtividade</div><div class="prod-value" id="pAmostra">0,00%</div></div><div class="prod-card"><div class="prod-label">NC sobre a produtividade</div><div class="prod-value" id="pNC">0,00%</div></div></div>
+ <div class="foot">Cálculo aplicado: NC não ponderada = quantidade de não conformes ÷ total da amostra. NC novo modelo = soma dos pesos das não conformidades ÷ (total da amostra × maior peso). Os pesos são lidos da aba “Calculo”; se não forem identificados, são usados Alta 3, Média 2 e Baixa 1, com aviso.</div>
+ </section>
+ <section class="panel"><div class="section-title"><h2>Propostas do associado</h2><span id="rowCount" class="badge">0 registros</span></div><div class="table-wrap"><table><thead><tr><th>Número da proposta</th><th>Status</th><th>Criticidade</th><th>Mês</th></tr></thead><tbody id="resultBody"></tbody></table></div></section>
+</section>
+</main>
+<script>
+let workbook=null, rows=[], columns={}, historyRows=[],historyCols={},weights={Alta:3,'Média':2,Baixa:1};
+const $=id=>document.getElementById(id); const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+const aliases={month:['mes','mês','competencia','competência'],associate:['associado','nome associado','colaborador','analista'],proposal:['numero da proposta','número da proposta','numero proposta','número proposta','proposta'],status:['status','situacao','situação','resultado'],criticality:['qa itau: criticidade','qa itaú: criticidade','criticidade','critica','crítica','severidade']};
+function findColumn(headers,names){const normalized=names.map(norm);const explicit=headers.find(h=>norm(h)==='qa itau: criticidade'||norm(h).endsWith(': criticidade'));return (normalized.includes('criticidade')&&explicit)||headers.find(h=>normalized.includes(norm(h)))||headers.find(h=>normalized.some(n=>norm(h).includes(n)))}
+function showNotice(msg,error=false){$('notice').textContent=msg;$('notice').className='notice'+(error?' error':'');$('notice').style.display='block'}
+function hideNotice(){$('notice').style.display='none'}
+function readWeights(){weights={Alta:3,'Média':2,Baixa:1};let found=0;const calc=workbook.SheetNames.find(n=>norm(n)==='calculo');if(!calc)return false;const matrix=XLSX.utils.sheet_to_json(workbook.Sheets[calc],{header:1,defval:null});
+ for(let r=0;r<matrix.length;r++)for(let c=0;c<matrix[r].length;c++){const t=norm(matrix[r][c]);let key=t.includes('alta')?'Alta':t.includes('media')?'Média':t.includes('baixa')?'Baixa':null;if(!key)continue;const candidates=[matrix[r][c+1],matrix[r+1]?.[c],matrix[r]?.[c+2]];const num=candidates.map(v=>typeof v==='number'?v:Number(String(v??'').replace(',','.'))).find(v=>Number.isFinite(v)&&v>0);if(num){weights[key]=num;found++;}}
+ return found>=2;}
+function loadHistory(){historyRows=[];historyCols={};const hn=workbook.SheetNames.find(n=>norm(n)==='historico');if(!hn)return;const raw=XLSX.utils.sheet_to_json(workbook.Sheets[hn],{defval:'',raw:true});if(!raw.length)return;const h=Object.keys(raw[0]);historyCols.name=findColumn(h,['nome colaborador']);historyCols.end=findColumn(h,['data/hora fim atendimento','data hora fim atendimento']);if(historyCols.name&&historyCols.end)historyRows=raw;}
+function associateName(v){return norm(String(v).split(/\s+-\s+/)[0])}
+function dateMonth(v){if(v instanceof Date)return v.getMonth()+1;if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);return d?d.m:null}const t=String(v||'').trim();let m=t.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);if(m)return Number(m[2]);m=t.match(/^(\d{1,2})[/](\d{1,2})[/](\d{4})/);return m?Number(m[2]):null}
+function selectedMonthNumber(){const t=$('monthSelect').selectedOptions[0]?.textContent||'';const n=Number(String(t).match(/\d{1,2}/)?.[0]);return n>=1&&n<=12?n:null}
+function productivityFor(a){const mn=selectedMonthNumber(),an=associateName(a);return historyRows.filter(r=>associateName(r[historyCols.name])===an&&dateMonth(r[historyCols.end])===mn).length}
+function loadSheet(name){const raw=XLSX.utils.sheet_to_json(workbook.Sheets[name],{defval:''});if(!raw.length){rows=[];return showNotice('A aba selecionada não contém dados.',true)}const headers=Object.keys(raw[0]);columns={month:findColumn(headers,aliases.month),associate:findColumn(headers,aliases.associate),proposal:findColumn(headers,aliases.proposal),status:findColumn(headers,aliases.status),criticality:findColumn(headers,aliases.criticality)};
+ const missing=Object.entries(columns).filter(([,v])=>!v).map(([k])=>({month:'Mês',associate:'Associado',proposal:'Número da proposta',status:'Status',criticality:'Criticidade'}[k]));if(missing.length){rows=[];return showNotice('Colunas não identificadas: '+missing.join(', ')+'. Verifique os títulos da primeira linha.',true)}
+ rows=raw.filter(r=>Object.values(r).some(v=>v!==''));fillMonths();hideNotice();}
+function displayMonth(v){if(v instanceof Date)return String(v.getMonth()+1);if(typeof v==='number'){if(Number.isInteger(v)&&v>=1&&v<=12)return String(v);const d=XLSX.SSF.parse_date_code(v);if(d)return String(d.m)}const txt=String(v).trim();const n=Number(txt.replace(',','.'));if(Number.isInteger(n)&&n>=1&&n<=12)return String(n);return txt}
+function monthKey(v){return norm(displayMonth(v))}
+function fillMonths(){const vals=[...new Map(rows.map(r=>[monthKey(r[columns.month]),displayMonth(r[columns.month])])).entries()].filter(x=>x[0]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));$('monthSelect').innerHTML=vals.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');fillAssociates()}
+function fillAssociates(){const mk=$('monthSelect').value;const vals=[...new Set(rows.filter(r=>monthKey(r[columns.month])===mk).map(r=>String(r[columns.associate]).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));$('associateSelect').innerHTML=vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');render()}
+function isNC(v){const s=norm(v);return s==='nao conforme'||s.includes('não conforme')||s.includes('nao conforme')||s==='nc'}function crit(v){const s=norm(v);return (s.includes('alta')||s.includes('alto'))?'Alta':(s.includes('media')||s.includes('medio'))?'Média':(s.includes('baixa')||s.includes('baixo'))?'Baixa':'Não informada'}
+function pct(n){return n.toLocaleString('pt-BR',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2})}function esc(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
+function render(){const mk=$('monthSelect').value,a=$('associateSelect').value;if(!mk||!a){$('resultPanel').classList.add('hidden');return}const data=rows.filter(r=>monthKey(r[columns.month])===mk&&String(r[columns.associate]).trim()===a);const nc=data.filter(r=>isNC(r[columns.status]));const counts={Alta:0,'Média':0,Baixa:0};nc.forEach(r=>{const c=crit(r[columns.criticality]);if(counts[c]!==undefined)counts[c]++});const conf=data.length-nc.length;const weighted=counts.Alta*weights.Alta+counts['Média']*weights['Média']+counts.Baixa*weights.Baixa;const maxW=Math.max(...Object.values(weights)),prod=productivityFor(a);
+ $('pTotal').textContent=prod;$('pAmostra').textContent=pct(prod?data.length/prod:0);$('pNC').textContent=pct(prod?nc.length/prod:0);
+ $('mAlta').textContent=counts.Alta;$('mMedia').textContent=counts['Média'];$('mBaixa').textContent=counts.Baixa;$('mNC').textContent=nc.length;$('mConforme').textContent=conf;$('mTotal').textContent=data.length;$('mNCNormal').textContent=pct(data.length?nc.length/data.length:0);$('mPeso').textContent=weighted.toLocaleString('pt-BR');$('mNovo').textContent=pct(data.length&&maxW?weighted/(data.length*maxW):0);$('selectedInfo').textContent=a+' • '+$('monthSelect').selectedOptions[0].textContent;$('rowCount').textContent=data.length+' registro'+(data.length===1?'':'s');
+ $('resultBody').innerHTML=data.length?data.map(r=>{const s=String(r[columns.status]),c=crit(r[columns.criticality]);return `<tr><td>${esc(r[columns.proposal])}</td><td><span class="status ${isNC(s)?'nok':'ok'}">${esc(s)}</span></td><td>${isNC(s)?`<span class="crit ${c==='Alta'?'c-alta':c==='Média'?'c-media':c==='Baixa'?'c-baixa':''}">${esc(c)}</span>`:''}</td><td>${esc(displayMonth(r[columns.month]))}</td></tr>`}).join(''):'<tr><td colspan="4" class="empty">Nenhuma proposta encontrada.</td></tr>';$('resultPanel').classList.remove('hidden')}
+function exportReport(){
+ const mk=$('monthSelect').value,a=$('associateSelect').value;if(!mk||!a)return;
+ if(!window.jspdf){showNotice('Não foi possível carregar o gerador de PDF. Verifique a conexão com a internet.',true);return}
+ const data=rows.filter(r=>monthKey(r[columns.month])===mk&&String(r[columns.associate]).trim()===a);
+ const nc=data.filter(r=>isNC(r[columns.status]));const counts={Alta:0,'Média':0,Baixa:0};
+ nc.forEach(r=>{const c=crit(r[columns.criticality]);if(counts[c]!==undefined)counts[c]++});
+ const conf=data.length-nc.length,weighted=counts.Alta*weights.Alta+counts['Média']*weights['Média']+counts.Baixa*weights.Baixa,maxW=Math.max(...Object.values(weights));
+ const normal=data.length?nc.length/data.length:0,novo=data.length&&maxW?weighted/(data.length*maxW):0,prod=productivityFor(a),sampleShare=prod?data.length/prod:0,ncShare=prod?nc.length/prod:0;
+ const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();
+ const blue=[15,95,171],navy=[8,61,114],red=[225,25,25],yellow=[255,210,28],green=[112,173,71],light=[241,246,251],ink=[23,32,51];
+ const footer=()=>{const pages=doc.internal.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(220,228,238);doc.line(12,196,W-12,196);doc.setFontSize(8);doc.setTextColor(102,112,133);doc.text('Relatório individual de conformidade',12,201);doc.text(`Página ${i} de ${pages}`,W-12,201,{align:'right'});}};
+ doc.setFillColor(...navy);doc.rect(0,0,W,28,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('Relatório de Conformidade - Analise Externa',12,13);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Resultado individual por associado',12,20);
+ doc.setFillColor(...light);doc.roundedRect(12,34,W-24,20,3,3,'F');doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('ASSOCIADO',17,41);doc.text('MÊS',230,41);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(a,17,48);doc.text($('monthSelect').selectedOptions[0].textContent,230,48);
+ const cards=[['Alta',counts.Alta,red,[255,255,255]],['Média',counts['Média'],yellow,[20,20,20]],['Baixa',counts.Baixa,[146,208,80],[20,20,20]],['Qtd. NC',nc.length,blue,[255,255,255]],['Total Conforme',conf,blue,[255,255,255]],['Total Amostra',data.length,blue,[255,255,255]],['NC Não Ponderada',pct(normal),blue,[255,255,255]],['Qtd. NC Ponderada',weighted,blue,[255,255,255]],['NC - Novo Modelo',pct(novo),green,[255,255,255]]];
+ const gap=2,cw=(W-24-gap*8)/9,y=61;cards.forEach((c,i)=>{const x=12+i*(cw+gap);doc.setFillColor(...c[2]);doc.roundedRect(x,y,cw,12,2,2,'F');doc.setTextColor(...c[3]);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text(c[0],x+cw/2,y+7,{align:'center',maxWidth:cw-2});doc.setFillColor(255,255,255);doc.setDrawColor(220,228,238);doc.roundedRect(x,y+12,cw,14,2,2,'FD');doc.setTextColor(...ink);doc.setFontSize(13);doc.text(String(c[1]),x+cw/2,y+21,{align:'center'});});
+ doc.setFillColor(241,247,253);doc.roundedRect(12,91,W-24,20,3,3,'F');doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('PRODUTIVIDADE NO MÊS',18,98);doc.text('AMOSTRA / PRODUTIVIDADE',108,98);doc.text('NC / PRODUTIVIDADE',205,98);doc.setFontSize(13);doc.text(String(prod),18,106);doc.text(pct(sampleShare),108,106);doc.text(pct(ncShare),205,106);
+ doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...ink);doc.text('Propostas do associado',12,120);
+ const body=data.map(r=>{const st=String(r[columns.status]),c=isNC(st)?crit(r[columns.criticality]):'';return [String(r[columns.proposal]??''),st,c,displayMonth(r[columns.month])]});
+ doc.autoTable({startY:125,head:[['Número da proposta','Status','Criticidade','Mês']],body,margin:{left:12,right:12,bottom:15},theme:'grid',styles:{font:'helvetica',fontSize:8.5,cellPadding:3,textColor:ink,lineColor:[220,228,238],lineWidth:.2,valign:'middle'},headStyles:{fillColor:blue,textColor:255,fontStyle:'bold',halign:'center'},columnStyles:{0:{cellWidth:80},1:{cellWidth:65,halign:'center'},2:{cellWidth:65,halign:'center'},3:{cellWidth:35,halign:'center'}},alternateRowStyles:{fillColor:[248,251,255]},didDrawPage:()=>{}});
+ footer();
+ const safe=a.replace(/[\\/:*?"<>|]/g,'_').slice(0,60);doc.save(`Relatorio-Analise-Externa_${safe}_Mes_${$('monthSelect').selectedOptions[0].textContent}.pdf`);
+}
+$('exportBtn').addEventListener('click',exportReport);
+$('fileInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('fileName').textContent=f.name;try{const buf=await f.arrayBuffer();workbook=XLSX.read(buf,{type:'array',cellDates:false});const weightOk=readWeights();loadHistory();const sheets=workbook.SheetNames.filter(n=>!['calculo','historico'].includes(norm(n)));$('sheetSelect').innerHTML=sheets.map(n=>`<option>${esc(n)}</option>`).join('');$('filtersPanel').classList.remove('hidden');loadSheet(sheets[0]);if(!weightOk)showNotice('Pesos da aba “Calculo” não foram identificados com segurança. Aplicado padrão: Alta 3, Média 2 e Baixa 1.');}catch(err){showNotice('Não foi possível ler o arquivo: '+err.message,true)}});
+$('sheetSelect').addEventListener('change',e=>loadSheet(e.target.value));$('monthSelect').addEventListener('change',fillAssociates);$('associateSelect').addEventListener('change',render);
+</script>
+</body></html>
